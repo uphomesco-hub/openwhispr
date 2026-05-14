@@ -963,12 +963,85 @@ async function startApp() {
   updateManager.checkForUpdatesOnStartup();
 
   if (process.platform === "darwin") {
-    const { isGlobeLikeHotkey, isMouseButtonHotkey } = require("./src/helpers/hotkeyManager");
+    const {
+      isGlobeLikeHotkey,
+      isModifierOnlyHotkey,
+      isMouseButtonHotkey,
+    } = require("./src/helpers/hotkeyManager");
     let globeKeyDownTime = 0;
     let globeKeyIsRecording = false;
     let globeLastStopTime = 0;
     const MIN_HOLD_DURATION_MS = 150;
     const POST_STOP_COOLDOWN_MS = 300;
+    const HOLD_TO_LISTEN_HOTKEY = process.env.HOLD_DICTATION_KEY || "Control";
+    const HOLD_TO_LISTEN_GRACE_MS = 90;
+    const pressedModifiers = new Set();
+    let modifierTapChordActive = false;
+    let holdToListenTimer = null;
+
+    const getRequiredModifiers = (hotkey) => windowManager.getMacRequiredModifiers(hotkey);
+    const hasAllRequiredModifiers = (requiredModifiers) =>
+      [...requiredModifiers].every((required) => pressedModifiers.has(required));
+    const hasOnlyRequiredModifiers = (requiredModifiers) =>
+      pressedModifiers.size === requiredModifiers.size && hasAllRequiredModifiers(requiredModifiers);
+    const clearHoldToListenTimer = () => {
+      if (holdToListenTimer) {
+        clearTimeout(holdToListenTimer);
+        holdToListenTimer = null;
+      }
+    };
+
+    const canHandleModifierHotkeys = () => {
+      if (hotkeyManager.isInListeningMode && hotkeyManager.isInListeningMode()) return false;
+      if (!isLiveWindow(windowManager.mainWindow)) return false;
+      return true;
+    };
+
+    const handleModifierOnlyDictationHotkey = () => {
+      if (!canHandleModifierHotkeys()) return false;
+
+      const currentHotkey = hotkeyManager.getCurrentHotkey && hotkeyManager.getCurrentHotkey();
+      if (!currentHotkey || !isModifierOnlyHotkey(currentHotkey)) return false;
+
+      const requiredModifiers = getRequiredModifiers(currentHotkey);
+      if (!hasAllRequiredModifiers(requiredModifiers)) return false;
+
+      clearHoldToListenTimer();
+
+      if (windowManager.getActivationMode() === "push") {
+        windowManager.startMacCompoundPushToTalk(currentHotkey);
+        return true;
+      }
+
+      if (!modifierTapChordActive) {
+        modifierTapChordActive = true;
+        if (windowManager.macCompoundPushState?.active) {
+          windowManager.forceStopMacCompoundPush("modifier-tap-chord");
+        }
+        if (textEditMonitor) textEditMonitor.captureTargetPid();
+        windowManager.sendToggleDictation();
+      }
+      return true;
+    };
+
+    const scheduleHoldToListen = () => {
+      if (
+        !canHandleModifierHotkeys() ||
+        holdToListenTimer ||
+        windowManager.macCompoundPushState?.active
+      ) {
+        return;
+      }
+
+      const requiredModifiers = getRequiredModifiers(HOLD_TO_LISTEN_HOTKEY);
+      if (requiredModifiers.size === 0 || !hasOnlyRequiredModifiers(requiredModifiers)) return;
+
+      holdToListenTimer = setTimeout(() => {
+        holdToListenTimer = null;
+        if (!canHandleModifierHotkeys() || !hasOnlyRequiredModifiers(requiredModifiers)) return;
+        windowManager.startMacCompoundPushToTalk(HOLD_TO_LISTEN_HOTKEY);
+      }, HOLD_TO_LISTEN_GRACE_MS);
+    };
 
     globeKeyManager.on("globe-down", async () => {
       const currentHotkey = hotkeyManager.getCurrentHotkey && hotkeyManager.getCurrentHotkey();
@@ -1049,7 +1122,25 @@ async function startApp() {
       windowManager.handleMacPushModifierUp("fn");
     });
 
+    globeKeyManager.on("modifier-down", (modifier) => {
+      pressedModifiers.add(modifier);
+
+      if (handleModifierOnlyDictationHotkey()) return;
+      scheduleHoldToListen();
+    });
+
     globeKeyManager.on("modifier-up", (modifier) => {
+      pressedModifiers.delete(modifier);
+      clearHoldToListenTimer();
+
+      const currentHotkey = hotkeyManager.getCurrentHotkey && hotkeyManager.getCurrentHotkey();
+      if (currentHotkey && isModifierOnlyHotkey(currentHotkey)) {
+        const requiredModifiers = getRequiredModifiers(currentHotkey);
+        if (!hasAllRequiredModifiers(requiredModifiers)) {
+          modifierTapChordActive = false;
+        }
+      }
+
       if (windowManager?.handleMacPushModifierUp) {
         windowManager.handleMacPushModifierUp(modifier);
       }
@@ -1242,6 +1333,9 @@ async function startApp() {
       mouseButtonDownTime = 0;
       mouseButtonIsRecording = false;
       mouseButtonLastStopTime = 0;
+      pressedModifiers.clear();
+      modifierTapChordActive = false;
+      clearHoldToListenTimer();
       syncSuppressedMouseButtons();
     });
   }

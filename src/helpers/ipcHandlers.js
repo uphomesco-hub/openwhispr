@@ -5,6 +5,7 @@ const os = require("os");
 const http = require("http");
 const https = require("https");
 const crypto = require("crypto");
+const { spawn } = require("child_process");
 const debugLogger = require("./debugLogger");
 const tokenStore = require("./tokenStore");
 const { classifyAndLog } = require("./networkErrors");
@@ -1496,6 +1497,46 @@ class IPCHandlers {
         }, 500);
       }
       return result;
+    });
+
+    ipcMain.handle("undo-last-paste", async () => {
+      if (process.platform !== "darwin") {
+        return { success: false, error: "Undo voice command is only implemented on macOS." };
+      }
+
+      const mainWindow = this.windowManager?.mainWindow;
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()) {
+        mainWindow.hide();
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        mainWindow.showInactive();
+      }
+
+      await new Promise((resolve, reject) => {
+        const undoProcess = spawn("osascript", [
+          "-e",
+          'tell application "System Events" to key code 6 using command down',
+        ]);
+        let errorOutput = "";
+        const timeoutId = setTimeout(() => {
+          undoProcess.kill();
+          reject(new Error("Undo command timed out"));
+        }, 3000);
+
+        undoProcess.stderr.on("data", (data) => {
+          errorOutput += data.toString();
+        });
+        undoProcess.on("close", (code) => {
+          clearTimeout(timeoutId);
+          if (code === 0) resolve();
+          else reject(new Error(errorOutput.trim() || `Undo command failed with code ${code}`));
+        });
+        undoProcess.on("error", (error) => {
+          clearTimeout(timeoutId);
+          reject(error);
+        });
+      });
+
+      return { success: true };
     });
 
     ipcMain.handle("check-accessibility-permission", async (_event, silent = false) => {

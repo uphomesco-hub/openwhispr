@@ -22,11 +22,6 @@ import googleCalendarIcon from "../assets/icons/google-calendar.svg";
 
 const API_DOCS_URL = "https://docs.openwhispr.com/api/overview";
 
-interface IntegrationsViewProps {
-  isPaid: boolean;
-  onUpgrade: () => void;
-}
-
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground/50 mb-2 pl-1">
@@ -35,7 +30,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function IntegrationsView({ isPaid, onUpgrade }: IntegrationsViewProps) {
+export default function IntegrationsView() {
   const { t } = useTranslation();
   const { gcalAccounts, setGcalAccounts } = useSettingsStore();
   const [isConnecting, setIsConnecting] = useState(false);
@@ -216,23 +211,17 @@ export default function IntegrationsView({ isPaid, onUpgrade }: IntegrationsView
                   {t("integrations.api.title")}
                 </p>
                 <p className="text-xs text-muted-foreground/70 mt-0.5 leading-relaxed">
-                  {isPaid ? t("integrations.api.description") : t("integrations.api.proRequired")}
+                  {t("integrations.api.description")}
                 </p>
               </div>
-              {isPaid ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setApiKeysDialogOpen(true)}
-                  className="shrink-0"
-                >
-                  {t("integrations.api.manage")}
-                </Button>
-              ) : (
-                <Button size="sm" onClick={onUpgrade} className="shrink-0">
-                  {t("integrations.api.viewPlans")}
-                </Button>
-              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setApiKeysDialogOpen(true)}
+                className="shrink-0"
+              >
+                {t("integrations.api.manage")}
+              </Button>
             </div>
           </SettingsPanelRow>
         </SettingsPanel>
@@ -240,12 +229,12 @@ export default function IntegrationsView({ isPaid, onUpgrade }: IntegrationsView
 
       <div>
         <SectionLabel>{t("integrations.sections.mcp")}</SectionLabel>
-        <McpIntegrationCard isPaid={isPaid} onUpgrade={onUpgrade} />
+        <McpIntegrationCard />
       </div>
 
       <div>
         <SectionLabel>{t("integrations.sections.cli")}</SectionLabel>
-        <CliIntegrationCard isPaid={isPaid} onUpgrade={onUpgrade} />
+        <CliIntegrationCard />
       </div>
 
       {!hasAccounts && (

@@ -7,7 +7,6 @@ import {
   UserCircle,
   Wrench,
   Keyboard,
-  CreditCard,
   Shield,
   Users,
 } from "lucide-react";
@@ -43,6 +42,17 @@ const LEGACY_SUB_TAB: Record<string, string> = {
   prompts: "dictationCleanup",
 };
 
+const AVAILABLE_SECTIONS = new Set<SettingsSectionType>([
+  "account",
+  "workspace",
+  "general",
+  "hotkeys",
+  "speechToText",
+  "llms",
+  "privacyData",
+  "system",
+]);
+
 interface SettingsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -58,13 +68,6 @@ export default function SettingsModal({ open, onOpenChange, initialSection }: Se
         label: t("settingsModal.sections.account.label"),
         icon: UserCircle,
         description: t("settingsModal.sections.account.description"),
-        group: t("settingsModal.groups.account"),
-      },
-      {
-        id: "plansBilling",
-        label: t("settingsModal.sections.plansBilling.label"),
-        icon: CreditCard,
-        description: t("settingsModal.sections.plansBilling.description"),
         group: t("settingsModal.groups.account"),
       },
       {
@@ -120,8 +123,12 @@ export default function SettingsModal({ open, onOpenChange, initialSection }: Se
     [t]
   );
 
-  const resolveSection = (section: string | undefined): SettingsSectionType =>
-    section ? ((SECTION_ALIASES[section] ?? section) as SettingsSectionType) : "account";
+  const resolveSection = (section: string | undefined): SettingsSectionType => {
+    const resolved = section
+      ? ((SECTION_ALIASES[section] ?? section) as SettingsSectionType)
+      : "account";
+    return AVAILABLE_SECTIONS.has(resolved) ? resolved : "account";
+  };
 
   const [activeSection, setActiveSection] = React.useState<SettingsSectionType>(() =>
     resolveSection(initialSection)

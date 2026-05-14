@@ -7,6 +7,38 @@ import { getSettings } from "../stores/settingsStore";
 import { getRecordingErrorTitle, getRecordingErrorDescription } from "../utils/recordingErrors";
 import { isAccessibilitySkipped } from "../utils/permissions";
 
+const CLEAR_DICTATION_COMMANDS = new Set([
+  "clear that",
+  "clear this",
+  "clear what i said",
+  "clear what we said",
+  "delete that",
+  "delete this",
+  "discard that",
+  "discard this",
+  "scratch that",
+  "forget that",
+  "cancel that",
+]);
+
+function normalizeSpokenCommand(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s']/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isClearDictationCommand(text) {
+  const normalized = normalizeSpokenCommand(text);
+  if (!normalized) return { matched: false, commandOnly: false };
+  if (CLEAR_DICTATION_COMMANDS.has(normalized)) return { matched: true, commandOnly: true };
+  const matchedTrailingCommand = [...CLEAR_DICTATION_COMMANDS].some((command) =>
+    normalized.endsWith(` ${command}`)
+  );
+  return { matched: matchedTrailingCommand, commandOnly: false };
+}
+
 export const useAudioRecording = (toast, options = {}) => {
   const { t } = useTranslation();
   const [isRecording, setIsRecording] = useState(false);
@@ -17,6 +49,7 @@ export const useAudioRecording = (toast, options = {}) => {
   const audioManagerRef = useRef(null);
   const startLockRef = useRef(false);
   const stopLockRef = useRef(false);
+  const canUndoLastPasteRef = useRef(false);
   const { onToggle } = options;
 
   const performStartRecording = useCallback(async () => {
@@ -132,6 +165,26 @@ export const useAudioRecording = (toast, options = {}) => {
             return;
           }
 
+          const clearCommand = isClearDictationCommand(transcribedText);
+          if (clearCommand.matched) {
+            setTranscript("");
+            window.electronAPI?.hideDictationPreview?.();
+            if (clearCommand.commandOnly && canUndoLastPasteRef.current) {
+              const undoResult = await window.electronAPI?.undoLastPaste?.();
+              if (undoResult?.success) {
+                canUndoLastPasteRef.current = false;
+              }
+            }
+            toast({
+              title: "Dictation cleared",
+              description: clearCommand.commandOnly
+                ? "The last pasted dictation was undone."
+                : "The last dictated text was discarded.",
+              variant: "default",
+            });
+            return;
+          }
+
           setTranscript(result.text);
           window.electronAPI?.completeDictationPreview?.({ text: result.text });
 
@@ -140,11 +193,12 @@ export const useAudioRecording = (toast, options = {}) => {
 
           if (autoPasteEnabled) {
             const pasteStart = performance.now();
-            await audioManagerRef.current.safePaste(result.text, {
+            const pasted = await audioManagerRef.current.safePaste(result.text, {
               ...(isStreaming ? { fromStreaming: true } : {}),
               restoreClipboard: !keepTranscriptionInClipboard,
               allowClipboardFallback: isAccessibilitySkipped(),
             });
+            canUndoLastPasteRef.current = pasted;
             logger.info(
               "Paste timing",
               {
@@ -167,18 +221,6 @@ export const useAudioRecording = (toast, options = {}) => {
               title: t("hooks.audioRecording.fallback.title"),
               description: t("hooks.audioRecording.fallback.description"),
               variant: "default",
-            });
-          }
-
-          // Cloud usage: limit reached after this transcription
-          if (result.source === "openwhispr" && result.limitReached) {
-            // Notify control panel to show UpgradePrompt dialog
-            window.electronAPI?.notifyLimitReached?.({
-              wordsUsed: result.wordsUsed,
-              limit:
-                result.wordsRemaining !== undefined
-                  ? result.wordsUsed + result.wordsRemaining
-                  : 2000,
             });
           }
 

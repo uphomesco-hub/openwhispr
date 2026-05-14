@@ -393,11 +393,11 @@ class HotkeyManager extends EventEmitter {
         return { success: true, hotkey };
       }
 
-      if (isModifierOnlyHotkey(hotkey) && process.platform === "win32") {
+      if (isModifierOnlyHotkey(hotkey) && ["darwin", "win32"].includes(process.platform)) {
         slot.hotkey = hotkey;
         slot.accelerator = null;
         debugLogger.log(
-          `[HotkeyManager] Modifier-only "${hotkey}" set - using Windows native listener`
+          `[HotkeyManager] Modifier-only "${hotkey}" set - using native listener`
         );
         return { success: true, hotkey };
       }

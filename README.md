@@ -59,6 +59,18 @@ npm run dev
 
 Requires Node.js 24+. See the [full documentation](https://docs.openwhispr.com/quickstart) for setup guides, platform-specific instructions, and build details.
 
+## Gemini Flash Lite setup
+
+This build is configured for low-cost cleanup with Google Gemini Flash Lite. Speech-to-text can run locally with Whisper, while cleanup and dictation intelligence use `gemini-2.5-flash-lite`.
+
+To use it, add your own Gemini API key in the app settings or as an environment variable:
+
+```bash
+GEMINI_API_KEY=your_gemini_api_key_here
+```
+
+Do not commit real API keys. Keep local secrets in `.env` or the app's encrypted key storage.
+
 ## Documentation
 
 Visit **[docs.openwhispr.com](https://docs.openwhispr.com)** for:

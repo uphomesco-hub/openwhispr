@@ -37,6 +37,7 @@ const PERSISTED_KEYS = [
   "LLAMA_GPU_BACKEND",
   "LLAMA_VULKAN_ENABLED",
   "DICTATION_KEY",
+  "HOLD_DICTATION_KEY",
   "CHAT_AGENT_KEY",
   "MEETING_KEY",
   "ACTIVATION_MODE",
@@ -229,7 +230,9 @@ class EnvironmentManager {
         envContent += `${key}=${process.env[key]}\n`;
       }
     }
-    const tmpPath = `${envPath}.tmp`;
+    const tmpPath = `${envPath}.${process.pid}.${Date.now()}.${Math.random()
+      .toString(36)
+      .slice(2)}.tmp`;
     await fsPromises.writeFile(tmpPath, envContent, "utf8");
     await fsPromises.rename(tmpPath, envPath);
   }

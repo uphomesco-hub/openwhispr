@@ -113,6 +113,13 @@ guard let monitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, h
 
     let currentModifiers = flags.intersection(modifierMask)
     if currentModifiers != lastModifierFlags {
+        let pressed = currentModifiers.subtracting(lastModifierFlags)
+        for (flag, name) in releases {
+            if pressed.contains(flag) {
+                emit("MODIFIER_DOWN:\(name)")
+            }
+        }
+
         let released = lastModifierFlags.subtracting(currentModifiers)
         for (flag, name) in releases {
             if released.contains(flag) {

@@ -133,6 +133,11 @@ class GlobeKeyManager extends EventEmitter {
             if (modifier) {
               this.emit("right-modifier-up", modifier);
             }
+          } else if (line.startsWith("MODIFIER_DOWN:")) {
+            const modifier = line.replace("MODIFIER_DOWN:", "").trim().toLowerCase();
+            if (modifier) {
+              this.emit("modifier-down", modifier);
+            }
           } else if (line.startsWith("MODIFIER_UP:")) {
             const modifier = line.replace("MODIFIER_UP:", "").trim().toLowerCase();
             if (modifier) {

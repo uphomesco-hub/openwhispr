@@ -48,10 +48,6 @@ const SCOPE_GROUPS: { title: string; scopes: { id: string; label: string }[] }[]
     ],
   },
   {
-    title: "Billing",
-    scopes: [{ id: "workspace:billing:read", label: "Read billing" }],
-  },
-  {
     title: "Full access",
     scopes: [{ id: "workspace:*", label: "Workspace admin" }],
   },

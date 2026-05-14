@@ -29,6 +29,7 @@ import type {
 let _ReasoningService: typeof import("../services/ReasoningService").default | null = null;
 
 const isBrowser = typeof window !== "undefined";
+const DEFAULT_GEMINI_LOW_COST_MODEL = "gemini-2.5-flash-lite";
 
 function readString(key: string, fallback: string): string {
   if (!isBrowser) return fallback;
@@ -100,7 +101,41 @@ function migrateMeetingFollowFlags() {
   }
 }
 
+function applyGeminiFlashLiteSetup() {
+  if (!isBrowser) return;
+
+  const migrationKey = "openwhisprGeminiFlashLiteSetup";
+  const migrationVersion = "2026-05-14-dual-hotkeys-gemini-2.5-flash-lite";
+  if (localStorage.getItem(migrationKey) === migrationVersion) return;
+
+  const settings: Record<string, string> = {
+    useLocalWhisper: "true",
+    whisperModel: "base",
+    localTranscriptionProvider: "whisper",
+    transcriptionMode: "local",
+    useCleanupModel: "true",
+    cleanupMode: "providers",
+    cleanupProvider: "gemini",
+    cleanupModel: DEFAULT_GEMINI_LOW_COST_MODEL,
+    useDictationAgent: "true",
+    dictationAgentMode: "providers",
+    dictationAgentProvider: "gemini",
+    dictationAgentModel: DEFAULT_GEMINI_LOW_COST_MODEL,
+    chatAgentMode: "providers",
+    chatAgentProvider: "gemini",
+    chatAgentModel: DEFAULT_GEMINI_LOW_COST_MODEL,
+    dictationKey: "Control+Alt",
+    activationMode: "tap",
+  };
+
+  for (const [key, value] of Object.entries(settings)) {
+    localStorage.setItem(key, value);
+  }
+  localStorage.setItem(migrationKey, migrationVersion);
+}
+
 migrateMeetingFollowFlags();
+applyGeminiFlashLiteSetup();
 
 const BOOLEAN_SETTINGS = new Set([
   "useLocalWhisper",
@@ -668,7 +703,7 @@ function invalidateApiKeyCaches(
 
 export const useSettingsStore = create<SettingsState>()((set, get) => ({
   uiLanguage: normalizeUiLanguage(isBrowser ? localStorage.getItem("uiLanguage") : null),
-  useLocalWhisper: readBoolean("useLocalWhisper", false),
+  useLocalWhisper: readBoolean("useLocalWhisper", true),
   whisperModel: readString("whisperModel", "base"),
   localTranscriptionProvider: (readString("localTranscriptionProvider", "whisper") === "nvidia"
     ? "nvidia"
@@ -695,8 +730,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   autoGenerateNoteTitle: readBoolean("autoGenerateNoteTitle", true),
   useCleanupModel: readBoolean("useCleanupModel", true),
   useDictationAgent: readBoolean("useDictationAgent", true),
-  cleanupModel: readString("cleanupModel", ""),
-  cleanupProvider: readString("cleanupProvider", "openai"),
+  cleanupModel: readString("cleanupModel", DEFAULT_GEMINI_LOW_COST_MODEL),
+  cleanupProvider: readString("cleanupProvider", "gemini"),
 
   // Secrets hydrate from main process in initializeSettings, never from localStorage.
   openaiApiKey: "",
@@ -769,7 +804,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     };
   })(),
   meetingProcessDetection: readBoolean("meetingProcessDetection", true),
-  meetingAudioDetection: readBoolean("meetingAudioDetection", true),
+  meetingAudioDetection: readBoolean("meetingAudioDetection", false),
   speakerDiarizationEnabled: readBoolean("speakerDiarizationEnabled", true),
   dictationSileroEnabled: readBoolean("dictationSileroEnabled", true),
   noteRecordingSileroEnabled: readBoolean("noteRecordingSileroEnabled", true),
@@ -805,7 +840,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   isSignedIn: readBoolean("isSignedIn", false),
 
   transcriptionMode: (() => {
-    const v = readString("transcriptionMode", "openwhispr");
+    const v = readString("transcriptionMode", "local");
     if (v === "openwhispr" || v === "providers" || v === "local" || v === "self-hosted") return v;
     return "openwhispr" as InferenceMode;
   })(),
@@ -815,7 +850,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   })(),
   remoteTranscriptionUrl: readString("remoteTranscriptionUrl", ""),
   cleanupMode: (() => {
-    const v = readString("cleanupMode", "openwhispr");
+    const v = readString("cleanupMode", "providers");
     if (
       v === "openwhispr" ||
       v === "providers" ||
@@ -904,12 +939,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setNoteFormattingRemoteUrl: createStringSetter("noteFormattingRemoteUrl"),
   setNoteFormattingCustomApiKey: createStringSetter("noteFormattingCustomApiKey"),
 
-  chatAgentModel: readString("chatAgentModel", "openai/gpt-oss-120b"),
-  chatAgentProvider: readString("chatAgentProvider", "groq"),
+  chatAgentModel: readString("chatAgentModel", DEFAULT_GEMINI_LOW_COST_MODEL),
+  chatAgentProvider: readString("chatAgentProvider", "gemini"),
   chatAgentKey: readString("chatAgentKey", ""),
   chatAgentCloudMode: readString("chatAgentCloudMode", "openwhispr"),
   chatAgentMode: (() => {
-    const v = readString("chatAgentMode", "openwhispr");
+    const v = readString("chatAgentMode", "providers");
     if (
       v === "openwhispr" ||
       v === "providers" ||
@@ -936,8 +971,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       return v;
     return "providers" as InferenceMode;
   })(),
-  dictationAgentProvider: readString("dictationAgentProvider", ""),
-  dictationAgentModel: readString("dictationAgentModel", ""),
+  dictationAgentProvider: readString("dictationAgentProvider", "gemini"),
+  dictationAgentModel: readString("dictationAgentModel", DEFAULT_GEMINI_LOW_COST_MODEL),
   dictationAgentCloudMode: readString("dictationAgentCloudMode", ""),
   dictationAgentCloudBaseUrl: readString("dictationAgentCloudBaseUrl", ""),
   dictationAgentRemoteUrl: readString("dictationAgentRemoteUrl", ""),
